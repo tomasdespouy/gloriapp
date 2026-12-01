@@ -25,15 +25,29 @@ interface Props {
   patientName: string;
   currentScheduledAt: string | null;
   minHoursBetweenSessions: number;
+  /** Fin de la última sesión del alumno (cualquier paciente), o null si aún no tiene. */
+  lastSessionEndedAt?: string | null;
   onClose: () => void;
   onScheduled: (patientId: string, scheduledAtIso: string) => void;
 }
 
 export default function PatientScheduleModal({
-  patientId, patientName, currentScheduledAt, minHoursBetweenSessions, onClose, onScheduled,
+  patientId, patientName, currentScheduledAt, minHoursBetweenSessions, lastSessionEndedAt = null, onClose, onScheduled,
 }: Props) {
+  // Lo más temprano que el servidor va a aceptar por el mínimo entre sesiones,
+  // contado desde el fin de la última sesión. Se muestra de entrada: antes el
+  // modal decía "puedes adelantarla" sin decir hasta cuándo, y una alumna
+  // intentó adelantar a una hora imposible sin entender por qué no la dejaba.
+  // (El servidor también exige distancia con los cupos de OTROS pacientes;
+  // eso sigue apareciendo como error al agendar.)
+  const earliestIso = useMemo(() => {
+    if (!lastSessionEndedAt) return null;
+    const t = new Date(lastSessionEndedAt).getTime() + minHoursBetweenSessions * 60 * 60 * 1000;
+    return t > Date.now() ? new Date(t).toISOString() : null;
+  }, [lastSessionEndedAt, minHoursBetweenSessions]);
+
   const [cuando, setCuando] = useState(() =>
-    utcIsoToChileLocal(currentScheduledAt || new Date(Date.now() + minHoursBetweenSessions * 60 * 60 * 1000).toISOString()),
+    utcIsoToChileLocal(currentScheduledAt || earliestIso || new Date(Date.now() + minHoursBetweenSessions * 60 * 60 * 1000).toISOString()),
   );
   const [saving, setSaving] = useState(false);
 
@@ -68,7 +82,11 @@ export default function PatientScheduleModal({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (data?.error === "collision") {
-          setError(`Muy cerca de otra sesión: necesitas al menos ${data.minHours}h de diferencia con tus otros pacientes o sesiones ya completadas.`);
+          setError(
+            earliestIso && new Date(iso).getTime() < new Date(earliestIso).getTime()
+              ? `Ese horario es muy pronto: deben pasar al menos ${data.minHours} horas desde que terminó tu última sesión. Lo más temprano posible es el ${formatChileLong(earliestIso)} (hora de Chile).`
+              : `Ese horario queda muy cerca de otra sesión agendada: necesitas al menos ${data.minHours} horas de diferencia entre sesiones.`,
+          );
         } else {
           setError(data?.error || "No se pudo agendar.");
         }
@@ -126,6 +144,11 @@ export default function PatientScheduleModal({
           <p className="text-xs text-gray-400">
             Ahora en Chile son las {nowChile}.
           </p>
+          {earliestIso && (
+            <p className="text-sm text-gray-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              Lo más temprano que puedes agendar es el <strong>{formatChileLong(earliestIso)}</strong> (hora de Chile): deben pasar al menos {minHoursBetweenSessions} horas desde que terminó tu última sesión.
+            </p>
+          )}
           <p className="text-xs text-gray-400">
             Debe haber al menos {minHoursBetweenSessions} horas de diferencia con tus otros pacientes agendados o sesiones ya realizadas.
           </p>

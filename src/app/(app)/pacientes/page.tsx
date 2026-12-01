@@ -114,6 +114,7 @@ export default async function PacientesPage() {
   // está esperando su horario, o ya se puede empezar.
   let lockMap: Record<string, PatientLockInfo> | undefined;
   let minHoursBetweenSessions = 72;
+  let lastSessionEndedAtForSchedule: string | null = null;
   const certPolicy = await getCertificationPolicy(user.id);
   if (certPolicy.isCertificationProgram) {
     const { data: rosterRows } = await admin
@@ -141,6 +142,7 @@ export default async function PacientesPage() {
         .eq("student_id", user.id),
       getStudentLastSessionEnd(user.id),
     ]);
+    lastSessionEndedAtForSchedule = lastSessionEndedAt;
     const scheduleByPatient = new Map((schedules || []).map((s) => [s.ai_patient_id, s]));
     lockMap = {};
     for (const patient of patients) {
@@ -201,6 +203,7 @@ export default async function PacientesPage() {
           activeSessionMap={activeSessionMap}
           lockMap={lockMap}
           minHoursBetweenSessions={minHoursBetweenSessions}
+          lastSessionEndedAt={lastSessionEndedAtForSchedule}
           voiceOnlyIds={Array.from(voiceOnlyIds)}
         />
       </div>

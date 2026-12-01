@@ -32,6 +32,8 @@ interface Props {
   /** Solo presente para alumnos de un programa de certificación. */
   lockMap?: Record<string, PatientLockInfo>;
   minHoursBetweenSessions?: number;
+  /** Fin de la última sesión del alumno (cualquier paciente): fija lo más temprano que puede agendar. */
+  lastSessionEndedAt?: string | null;
   activeSessionMap: Record<string, string>;
   /** Variantes voice_only autorizadas (piloto de voz) — sin pantalla propia todavía. */
   voiceOnlyIds?: string[];
@@ -60,7 +62,7 @@ const countryFlagSrc: Record<string, string> = {
   "Venezuela": "/flags/ve.png",
 };
 
-export default function PacientesClient({ patients, activeSessionMap, lockMap, minHoursBetweenSessions = 72, voiceOnlyIds }: Props) {
+export default function PacientesClient({ patients, activeSessionMap, lockMap, minHoursBetweenSessions = 72, lastSessionEndedAt = null, voiceOnlyIds }: Props) {
   const router = useRouter();
   const voiceOnlySet = useMemo(() => new Set(voiceOnlyIds || []), [voiceOnlyIds]);
   const [selectedCountries, setSelectedCountries] = useState<Set<string>>(new Set());
@@ -260,6 +262,7 @@ export default function PacientesClient({ patients, activeSessionMap, lockMap, m
           patientName={schedulingPatient.name}
           currentScheduledAt={schedulingPatient.scheduledAt}
           minHoursBetweenSessions={minHoursBetweenSessions}
+          lastSessionEndedAt={lastSessionEndedAt}
           onClose={() => setSchedulingPatient(null)}
           onScheduled={() => router.refresh()}
         />

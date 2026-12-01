@@ -210,7 +210,7 @@ export default function PatientCard({ id, name, age, occupation, quote, difficul
             </p>
             {lockReason !== "not_scheduled" && (
               <p className="text-[11px] text-gray-400 text-center leading-snug">
-                Puedes adelantarla o posponerla.
+                Puedes adelantarla o posponerla, respetando el mínimo de horas entre sesiones.
               </p>
             )}
             {onScheduleClick && (
