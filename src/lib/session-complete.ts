@@ -11,6 +11,7 @@ import {
 } from "@/lib/evaluation-prompt";
 import { canViewStudent } from "@/lib/section-scope";
 import { logEmail } from "@/lib/email-log";
+import { pendingReviewEmail } from "@/lib/emails/pending-review";
 import { LLM_OUTAGE_END_REASON } from "@/lib/llm-outage";
 import { generateSessionSummary, runEvaluator } from "@/lib/session-evaluation";
 import { getCertificationPolicy, notifyAutoApprovedFeedback } from "@/lib/certification";
@@ -347,15 +348,7 @@ export async function runSessionComplete(
         // se usaba to:emails[0] + bcc, pero algunos servidores institucionales
         // (p. ej. @academico.ugm.cl) filtran el BCC y el docente de la sección
         // no recibía, mientras la coordinadora (en `to`) sí.
-        const subject = `Sesión pendiente de revisión — ${student.full_name || "Estudiante"}`;
-        const html = `
-              <div style="font-family: sans-serif; max-width: 500px;">
-                <h2 style="color: #4A55A2;">Nueva sesión por revisar</h2>
-                <p><strong>${student.full_name || "Un estudiante"}</strong> completó una sesión con <strong>${patientName}</strong> y está pendiente de tu revisión.</p>
-                <p>Ingresa a GlorIA para revisar la evaluación de la IA, la autorreflexión del estudiante, y enviar tu retroalimentación.</p>
-                <p style="color: #999; font-size: 12px; margin-top: 24px;">GlorIA — Plataforma de entrenamiento clínico</p>
-              </div>
-            `;
+        const { subject, html } = pendingReviewEmail({ studentName: student.full_name, patientName, conversationId });
         for (const email of emails) {
           try {
             await resend.emails.send({ from: "GlorIA <noreply@glor-ia.com>", to: email, subject, html });
@@ -569,14 +562,7 @@ async function evaluateAndPersist(ctx: {
           .filter((p) => p.email).map((p) => p.email as string);
         // Individual por destinatario (ver nota en el flujo síncrono): evita
         // que el BCC se pierda en servidores institucionales.
-        const subject = `Sesión pendiente de revisión — ${student.full_name || "Estudiante"}`;
-        const html = `
-              <div style="font-family: sans-serif; max-width: 500px;">
-                <h2 style="color: #4A55A2;">Nueva sesión por revisar</h2>
-                <p><strong>${student.full_name || "Un estudiante"}</strong> completó una sesión con <strong>${patientName}</strong> y está pendiente de tu revisión.</p>
-                <p>Ingresa a GlorIA para revisar la evaluación de la IA, la autorreflexión del estudiante, y enviar tu retroalimentación.</p>
-              </div>
-            `;
+        const { subject, html } = pendingReviewEmail({ studentName: student.full_name, patientName, conversationId });
         for (const email of emails) {
           try {
             await resend.emails.send({ from: "GlorIA <noreply@glor-ia.com>", to: email, subject, html });
