@@ -76,7 +76,12 @@ export default async function ChatPage({
   // re-entrar. Es informativo: siempre se puede comenzar igual.
   let nextAppointment: string | null = null;
   const { data: { user: authUser } } = await supabase.auth.getUser();
-  if (authUser && !conversationId) {
+  // En un programa de certificación la agenda real (patient_schedules) es la
+  // única que manda. El "quedaron en" sale de lo que el alumno pactó con el
+  // paciente dentro de la simulación y puede contradecirla: una alumna vio
+  // "jueves a las 5:15 p.m." al entrar a las 19:00 agendadas y entendió que
+  // el sistema le decía que llegó tarde. Ahí no se muestra.
+  if (authUser && !conversationId && !certPolicy?.isCertificationProgram) {
     const { data: lastSummary } = await supabase
       .from("session_summaries")
       .select("commitments")
