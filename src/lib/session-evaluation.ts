@@ -10,6 +10,7 @@ import {
 } from "@/lib/evaluation-prompt";
 import { canViewStudent } from "@/lib/section-scope";
 import { logEmail } from "@/lib/email-log";
+import { pendingReviewEmail } from "@/lib/emails/pending-review";
 import { LLM_OUTAGE_END_REASON } from "@/lib/llm-outage";
 import { getCertificationPolicy, notifyAutoApprovedFeedback } from "@/lib/certification";
 
@@ -168,8 +169,7 @@ export async function notifyInstructors(
   if (resendKey) {
     const resend = new (await import("resend")).Resend(resendKey);
     const emails = recipients.filter((r) => r.role === "instructor" && r.email).map((r) => r.email as string);
-    const subject = `Sesión pendiente de revisión — ${student.full_name || "Estudiante"}`;
-    const html = `<div style="font-family:sans-serif;max-width:500px;"><h2 style="color:#4A55A2;">Sesión por revisar</h2><p><strong>${student.full_name || "Un estudiante"}</strong> tuvo una sesión con <strong>${pname}</strong>, ya evaluada por la IA. Ingresa a GlorIA para revisarla y enviar tu retroalimentación.</p></div>`;
+    const { subject, html } = pendingReviewEmail({ studentName: student.full_name, patientName: pname, conversationId });
     for (const email of emails) {
       try { await resend.emails.send({ from: "GlorIA <noreply@glor-ia.com>", to: email, subject, html }); await logEmail("pending_review", email, true); }
       catch { await logEmail("pending_review", email, false); }
