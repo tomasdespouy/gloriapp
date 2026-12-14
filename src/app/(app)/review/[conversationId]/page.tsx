@@ -107,7 +107,7 @@ export default async function ReviewPage({
   // Get teacher feedback (comment + score)
   const { data: teacherFeedback } = await supabase
     .from("session_feedback")
-    .select("teacher_comment, teacher_score")
+    .select("teacher_comment, teacher_score, alliance_framing, rupture_moment, nonverbal_cues, intervention_types, clinical_hypothesis, discomfort_moment, would_redo, clinical_note")
     .eq("conversation_id", conversationId)
     .single();
 
@@ -120,7 +120,8 @@ export default async function ReviewPage({
 
   // Check if user is in a pilot that skips self-reflection
   let skipReflection = false;
-  if (!existingEval) {
+  let pilotoSinReflexion = false;
+  {
     const { data: pp } = await admin
       .from("pilot_participants")
       .select("pilot_id")
@@ -136,10 +137,24 @@ export default async function ReviewPage({
       // still live. Users of a closed pilot fall back to the regular
       // reflection flow.
       if (isPilotActive(pilotRow)) {
-        skipReflection = !!(pilotRow?.ui_config as Record<string, boolean> | null)?.skip_self_reflection;
+        pilotoSinReflexion = !!(pilotRow?.ui_config as Record<string, boolean> | null)?.skip_self_reflection;
+        // El auto-envío del piloto solo aplica a sesiones sin evaluar.
+        if (!existingEval) skipReflection = pilotoSinReflexion;
       }
     }
   }
+
+  // Evaluada por el barrido antes de que el estudiante enviara su
+  // reflexión: mientras el docente no la revise, el formulario sigue
+  // disponible y se guarda sin volver a evaluar (/reflection).
+  const tieneReflexion = !!teacherFeedback && [
+    teacherFeedback.alliance_framing, teacherFeedback.rupture_moment,
+    teacherFeedback.nonverbal_cues, teacherFeedback.intervention_types,
+    teacherFeedback.clinical_hypothesis, teacherFeedback.discomfort_moment,
+    teacherFeedback.would_redo, teacherFeedback.clinical_note,
+  ].some((v) => typeof v === "string" && v.trim());
+  const reflexionPendiente =
+    !!existingEval && feedbackStatus === "pending" && !tieneReflexion && !tooShort && !pilotoSinReflexion;
 
   return (
     <ReviewClient
@@ -162,6 +177,7 @@ export default async function ReviewPage({
       actionItems={actionItems || []}
       initialSessionNotes={conversation.student_notes_v2 || ""}
       skipReflection={skipReflection}
+      reflexionPendiente={reflexionPendiente}
     />
   );
 }
