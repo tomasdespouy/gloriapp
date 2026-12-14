@@ -27,7 +27,25 @@ interface Session {
 }
 
 type Comp = { overall_score_v2: number; eval_version: number; ai_commentary: string; strengths: string[]; areas_to_improve: string[]; feedback_status: string } & Record<string, number>;
-type Fb = { teacher_comment: string | null; teacher_score: number | null };
+type Fb = { teacher_comment: string | null; teacher_score: number | null } & Partial<Record<(typeof CAMPOS_REFLEXION)[number], string | null>>;
+const CAMPOS_REFLEXION = [
+  "alliance_framing", "rupture_moment", "nonverbal_cues", "intervention_types",
+  "clinical_hypothesis", "discomfort_moment", "would_redo", "clinical_note",
+] as const;
+const getFb = (s: { session_feedback: unknown }): Fb | null => {
+  const raw = s.session_feedback;
+  if (!raw) return null;
+  if (Array.isArray(raw)) return (raw as Fb[])[0] ?? null;
+  return raw as Fb;
+};
+// Evaluada por el barrido antes de que el estudiante enviara su reflexión:
+// mientras el docente no la revise, /review todavía le muestra el formulario.
+const reflexionPendienteTrasEval = (s: Session): boolean => {
+  const comp = getComp(s);
+  if (s.status !== "completed" || comp?.feedback_status !== "pending") return false;
+  const fb = getFb(s);
+  return !CAMPOS_REFLEXION.some((k) => { const v = fb?.[k]; return typeof v === "string" && v.trim() !== ""; });
+};
 const getComp = (s: { session_competencies: unknown }): Comp | null => {
   const raw = s.session_competencies;
   if (!raw) return null;
@@ -228,7 +246,7 @@ export default function HistorialClient({ sessions, summaryMap, observations: in
     // reflexión sin enviarla. Lo mandamos directo a /review para que la
     // complete (vuelve a step="reflect" porque existingEvaluation es null).
     const comp = getComp(session) ?? null;
-    if (session.status === "completed" && !comp) {
+    if ((session.status === "completed" && !comp) || (!isPilot && reflexionPendienteTrasEval(session))) {
       router.push(`/review/${session.id}`);
       return;
     }
@@ -508,7 +526,7 @@ export default function HistorialClient({ sessions, summaryMap, observations: in
               <span className="text-[10px] text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full flex items-center gap-1">
                 <CheckCircle2 size={9} /> Retroalimentación enviada
               </span>
-            ) : isCompleted && !comp ? (
+            ) : isCompleted && (!comp || (!isPilot && reflexionPendienteTrasEval(session))) ? (
               <span className="text-[10px] text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full font-medium">Reflexión pendiente</span>
             ) : isCompleted ? (
               <span className="text-[10px] text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">Pendiente de revisión</span>
