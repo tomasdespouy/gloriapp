@@ -46,7 +46,8 @@ export default async function HistorialPage() {
         session_competencies(overall_score_v2, eval_version, ai_commentary, strengths, areas_to_improve, feedback_status,
           setting_terapeutico, motivo_consulta, datos_contextuales, objetivos,
           escucha_activa, actitud_no_valorativa, optimismo, presencia, conducta_no_verbal, contencion_afectos),
-        session_feedback(teacher_comment, teacher_score)
+        session_feedback(teacher_comment, teacher_score, alliance_framing, rupture_moment, nonverbal_cues,
+          intervention_types, clinical_hypothesis, discomfort_moment, would_redo, clinical_note)
       `)
       .eq("student_id", user.id)
       .order("created_at", { ascending: false }),
