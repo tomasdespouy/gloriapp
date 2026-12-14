@@ -45,6 +45,8 @@ interface Props {
   actionItems: ActionItem[];
   initialSessionNotes: string;
   skipReflection?: boolean;
+  /** Ya hay evaluación IA (pendiente del docente) pero falta la reflexión. */
+  reflexionPendiente?: boolean;
 }
 
 // Collapsible side panel that shows the just-finished conversation as study
@@ -197,6 +199,7 @@ export default function ReviewClient({
   actionItems: initialActionItems,
   initialSessionNotes,
   skipReflection = false,
+  reflexionPendiente = false,
 }: Props) {
   const router = useRouter();
   const canSeeResults = feedbackStatus === "approved" || feedbackStatus === "evaluated";
@@ -208,7 +211,7 @@ export default function ReviewClient({
   const [currentFeedbackStatus, setCurrentFeedbackStatus] = useState(feedbackStatus);
   const [acknowledging, setAcknowledging] = useState(false);
   const [step, setStep] = useState<"reflect" | "loading" | "results" | "pending">(
-    existingEvaluation
+    existingEvaluation && !reflexionPendiente
       ? canSeeResults ? "results" : "pending"
       : "reflect"
   );
@@ -475,6 +478,37 @@ export default function ReviewClient({
 
     const fastParam = skipReflection ? "?fast=true" : "";
 
+    // La sesión ya fue evaluada: solo se guarda la reflexión, sin volver a
+    // evaluar ni sumar XP ni notificar.
+    if (reflexionPendiente) {
+      try {
+        const res = await fetch(`/api/sessions/${conversationId}/reflection`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            alliance_framing: allianceFraming,
+            rupture_moment: ruptureMoment,
+            nonverbal_cues: nonverbalCues,
+            intervention_types: interventionTypes,
+            clinical_hypothesis: clinicalHypothesis,
+          }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data?.error || "Error");
+        }
+        borrarBorrador(conversationId);
+        router.refresh();
+      } catch (e) {
+        setStep("reflect");
+        const msg = e instanceof Error && e.message !== "Error" && e.message !== "Failed to fetch" ? e.message + ". " : "";
+        setSubmitError(
+          msg + "No pudimos guardar tus respuestas. Revisa tu conexión y vuelve a intentarlo — lo que escribiste sigue acá.",
+        );
+      }
+      return;
+    }
+
     try {
       const res = await fetch(
         `/api/sessions/${conversationId}/complete${fastParam}`,
@@ -525,6 +559,10 @@ export default function ReviewClient({
   const trySubmit = () => {
     setSubmitError(null);
     const allEmpty = !allianceFraming.trim() && !ruptureMoment.trim() && !nonverbalCues.trim() && !interventionTypes.trim() && !clinicalHypothesis.trim();
+    if (allEmpty && reflexionPendiente) {
+      setSubmitError("Escribe al menos una respuesta antes de enviar.");
+      return;
+    }
     if (allEmpty) {
       setShowEmptyConfirm(true);
       return;
@@ -687,6 +725,12 @@ export default function ReviewClient({
                       <p className="text-sm text-gray-500">
                         5 preguntas para pensar como terapeuta. Responde las que puedas.
                       </p>
+                      {reflexionPendiente && (
+                        <p className="text-sm text-gray-500 mt-1">
+                          Tu sesi&oacute;n ya fue evaluada. Tu reflexi&oacute;n le llega a tu docente
+                          junto con la evaluaci&oacute;n.
+                        </p>
+                      )}
                     </div>
                     {/* Grabación por audio retirada a pedido del usuario: la
                         autorreflexión se escribe. La lógica (startRecording /
@@ -831,7 +875,7 @@ export default function ReviewClient({
                     className="flex-1 bg-sidebar hover:bg-[#354080] text-white py-3 rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer hover:shadow-md"
                   >
                     <Send size={16} />
-                    Enviar reflexi&oacute;n y evaluar
+                    {reflexionPendiente ? "Enviar reflexión" : <>Enviar reflexi&oacute;n y evaluar</>}
                   </button>
                 </div>
               </div>
